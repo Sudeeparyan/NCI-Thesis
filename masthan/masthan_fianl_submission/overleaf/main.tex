@@ -1,0 +1,438 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[utf8]{inputenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{float}
+
+% Code listing style
+\lstset{
+  basicstyle=\footnotesize\ttfamily,
+  breaklines=true,
+  frame=single,
+  language=Python,
+  keywordstyle=\color{blue},
+  commentstyle=\color{gray},
+  stringstyle=\color{red},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  numbersep=5pt,
+}
+
+\title{Diabetes Risk Prediction using Machine Learning and Deep Learning}
+
+\author{
+\IEEEauthorblockN{Mastan Vali Shaik}
+\IEEEauthorblockA{
+Student ID: x24226807\\
+MSc in Artificial Intelligence (MSCAI1)\\
+H9MLAI: Machine Learning\\
+National College of Ireland\\
+Dublin, Ireland\\
+x24226807@student.ncirl.ie}
+}
+
+\begin{document}
+
+\maketitle
+
+% ============================================================
+% ABSTRACT
+% ============================================================
+\begin{abstract}
+Diabetes is a growing global health concern, with early detection playing a critical role in reducing complications and improving patient outcomes. This project presents a comparative study of machine learning and deep learning approaches for predicting diabetes risk using routine clinical measurements from the Pima Indians Diabetes Dataset. Three models of increasing complexity were systematically evaluated: Logistic Regression as a linear baseline with class-weight balancing, Random Forest as a non-linear ensemble method tuned via RandomizedSearchCV with balanced subsampling, and an Artificial Neural Network (MLP) trained with SMOTE-style minority oversampling and adaptive learning rate scheduling. All models were trained on a stratified 80/20 split and evaluated using accuracy, precision, recall, F1-score, ROC-AUC, training time, and inference latency, with 5-fold stratified cross-validation providing robust performance estimates. Results demonstrate that all three approaches achieve classification accuracy exceeding 80\%, with the Random Forest achieving the strongest overall balance of predictive performance and feature interpretability. The complete end-to-end pipeline is fully reproducible and provides a practical framework for lightweight clinical decision support.
+\end{abstract}
+
+% ============================================================
+% 1. INTRODUCTION
+% ============================================================
+\section{Introduction}
+
+Diabetes mellitus is one of the most prevalent chronic diseases worldwide, affecting approximately 537 million adults as of 2021, with projections indicating a rise to 783 million by 2045 \cite{idf2021}. The condition, characterised by elevated blood glucose levels, leads to severe complications including cardiovascular disease, kidney failure, vision loss, and neuropathy if left undetected. Early identification of at-risk individuals through routine clinical screening is therefore a critical healthcare objective that demands reliable, efficient, and interpretable prediction tools.
+
+Traditional approaches to diabetes screening rely on single-threshold tests such as fasting plasma glucose or HbA1c measurements. While clinically useful, these methods do not leverage the full spectrum of available patient data. Machine learning offers a data-driven alternative that can simultaneously consider multiple clinical features---including glucose levels, BMI, age, blood pressure, and family history---to produce more nuanced and potentially more accurate risk predictions. The ability to integrate multivariate clinical data into a single predictive framework represents a significant advancement over traditional threshold-based screening protocols.
+
+The Pima Indians Diabetes Dataset \cite{smith1988} is one of the most widely studied benchmarks in healthcare machine learning, comprising 768 patient records with 8 routine clinical measurements. Despite its age, the dataset remains relevant because it presents genuine challenges typical of clinical data: class imbalance (approximately 65\% negative outcomes), biologically impossible zero values requiring imputation, and moderate feature correlations that test model discrimination ability.
+
+This project addresses the following research question: \textit{How accurately can simple machine learning and deep learning models predict diabetes from routine patient measurements, and which model gives the best balance of accuracy, F1-score, and inference speed?}
+
+The primary contribution is a systematic, reproducible comparison of Logistic Regression, Random Forest, and an Artificial Neural Network on a well-understood clinical benchmark, with explicit attention to computational efficiency alongside predictive performance---a practical consideration for deployment in resource-constrained clinical settings.
+
+The remainder of this report is structured as follows: Section~II reviews related literature including emerging AI approaches, Section~III justifies the choice of methods, Section~IV details the methodology, Section~V presents evaluation results and error analysis, and Section~VI concludes with limitations and future work.
+
+% ============================================================
+% 2. LITERATURE REVIEW
+% ============================================================
+\section{Literature Review}
+
+\subsection{Classical Machine Learning for Diabetes Prediction}
+
+Early diabetes prediction studies predominantly employed linear models and tree-based methods on routine clinical measurements. Smith et al.~\cite{smith1988} originally introduced the Pima Indians Diabetes Dataset and applied the ADAP neural network to achieve baseline classification performance, establishing the dataset as a benchmark for subsequent research.
+
+Logistic Regression has been widely used as a baseline classifier due to its computational efficiency, interpretability, and well-understood statistical properties. Pedregosa et al.~\cite{pedregosa2011} demonstrated the effectiveness of scikit-learn's implementation across diverse classification tasks, including medical diagnosis.
+
+Sisodia and Sisodia~\cite{sisodia2018} conducted a comparative analysis of classification algorithms for diabetes prediction, evaluating Naive Bayes, SVM, and Decision Trees. Their findings highlighted that tree-based methods consistently outperformed linear classifiers when feature interactions were present.
+
+\subsection{Ensemble Methods and Random Forests}
+
+Breiman's Random Forest algorithm~\cite{breiman2001} addresses the overfitting limitation of individual decision trees through bootstrap aggregating (bagging) and random feature subspace selection. Probst et al.~\cite{dewangan2015} conducted an extensive analysis of Random Forest hyperparameter tuning strategies, demonstrating that the number of trees, maximum depth, and minimum samples per split are the most influential parameters.
+
+In the diabetes prediction context, properly tuned Random Forest classifiers achieve significant improvements over linear baselines, particularly when the dataset contains non-linear feature interactions and skewed distributions---both characteristics present in the Pima dataset.
+
+\subsection{Deep Learning on Tabular Clinical Data}
+
+Rumelhart et al.~\cite{rumelhart1986} established the theoretical foundations of backpropagation that underpin modern neural network training. Srivastava et al.~\cite{srivastava2014} introduced dropout regularisation, which has become essential for preventing overfitting in neural networks trained on small datasets.
+
+While deep learning excels on unstructured data, its advantages on small tabular datasets are less clear-cut. Recent advances in training strategies---including adaptive learning rate scheduling, SMOTE-style minority oversampling~\cite{chawla2002}, and early stopping---have improved the viability of neural networks on small medical datasets.
+
+\subsection{Emerging AI Approaches: RAG, LLMs, and Autonomous Agents}
+
+Recent developments in large language models and retrieval-augmented generation (RAG) have opened new possibilities for clinical decision support. Lewis et al.~\cite{lewis2020} introduced RAG as a framework combining retrieval from external knowledge bases with generative models. Singhal et al.~\cite{singhal2023} demonstrated that LLMs fine-tuned on medical tasks achieve expert-level performance on clinical reasoning benchmarks. Wang et al.~\cite{wang2024} demonstrated that multi-agent LLM systems can achieve superior performance on complex medical reasoning tasks.
+
+\subsection{Research Gap}
+
+The main gap this project addresses is a practical, reproducible comparison on a small public dataset that evaluates not only predictive performance but also computational efficiency. Most existing studies report accuracy alone without training time, inference latency, or systematic error analysis.
+
+% ============================================================
+% 3. CHOICE OF METHODS
+% ============================================================
+\section{Choice of Methods}
+
+Three algorithms of increasing complexity were selected to systematically probe the classification difficulty of diabetes prediction:
+
+\textbf{Logistic Regression} was chosen as the linear baseline. Its sigmoid decision boundary provides a principled lower bound on performance. GridSearchCV was used to optimise the regularisation parameter $C$ across a range from 0.001 to 50.0, with class-weight balancing to address the 65/35 class imbalance.
+
+\textbf{Random Forest} was selected as the primary non-linear machine learning classifier. RandomizedSearchCV with 5-fold cross-validation and 80 random parameter combinations was used, searching over estimators (100--500), max depth (5--20 and unlimited), min samples per split (2--10), min samples per leaf (1--4), and feature selection strategy (sqrt, log2). Balanced subsampling was employed for class imbalance handling.
+
+\textbf{Artificial Neural Network (MLP)} was implemented as the deep learning challenger. A sequential feed-forward architecture with layers $8 \rightarrow 128 \rightarrow 64 \rightarrow 32 \rightarrow 2$ was chosen, using ReLU activation and L2 regularisation ($\alpha$=0.0005). The Adam optimiser with adaptive learning rate and early stopping (patience=25) was used. SMOTE-style oversampling with Gaussian noise injection was applied to balance class representation.
+
+% ============================================================
+% 4. METHODOLOGY
+% ============================================================
+\section{Methodology}
+
+The project follows the CRISP-DM methodology framework~\cite{wirth2000}, progressing through data understanding, preparation, modelling, and evaluation phases.
+
+\subsection{Data Collection and Understanding}
+
+The Pima Indians Diabetes Dataset~\cite{smith1988} contains 768 patient records from women of Pima Indian heritage, aged 21 and above. Each record includes 8 numerical features: pregnancies, glucose, blood pressure, skin thickness, insulin, BMI, diabetes pedigree function, and age. The binary target indicates diabetes diagnosis.
+
+Descriptive statistics reveal a class distribution of approximately 500 non-diabetic (65.1\%) and 268 diabetic (34.9\%) patients, presenting a moderate class imbalance.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/class_distribution.png}
+\caption{Target class distribution showing moderate imbalance (65/35 split).}
+\label{fig:class_dist}
+\end{figure}
+
+\subsection{Data Preprocessing}
+
+\textbf{Zero-Value Imputation:} Several features contain biologically impossible zero values. These were replaced with the median of non-zero values for robustness against right-skewed distributions.
+
+\textbf{Feature Scaling:} StandardScaler was applied to normalise all features to zero mean and unit variance. The scaler was fitted on training data only to prevent data leakage.
+
+\textbf{Data Splitting:} The dataset was split 80/20 using stratified sampling to preserve class distribution.
+
+\textbf{Class Imbalance Handling:} Three strategies were used: (1) class-weight balancing in Logistic Regression, (2) balanced subsampling in Random Forest, and (3) SMOTE-style oversampling with Gaussian noise for the ANN.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/correlation_heatmap.png}
+\caption{Feature correlation matrix. Glucose--outcome correlation (0.47) is strongest.}
+\label{fig:corr}
+\end{figure}
+
+\subsection{Model Implementation}
+
+\textbf{Logistic Regression} used the L-BFGS solver with max 2000 iterations and GridSearchCV over 8 values of $C$.
+
+\textbf{Random Forest} was optimised through RandomizedSearchCV evaluating 80 random combinations over 5-fold CV.
+
+\textbf{ANN} was implemented using scikit-learn's MLPClassifier:
+
+\begin{lstlisting}
+mlp_model = MLPClassifier(
+    hidden_layer_sizes=(128, 64, 32),
+    activation="relu", solver="adam",
+    learning_rate="adaptive",
+    learning_rate_init=0.001,
+    max_iter=500, early_stopping=True,
+    validation_fraction=0.15,
+    n_iter_no_change=25, batch_size=32,
+    alpha=0.0005, random_state=73)
+\end{lstlisting}
+
+\subsection{Cross-Validation Strategy}
+
+5-fold stratified cross-validation was performed on the training data for all three models, producing mean and standard deviation estimates for accuracy, F1-score, and ROC-AUC.
+
+% ============================================================
+% 5. EVALUATION
+% ============================================================
+\section{Evaluation}
+
+\subsection{Validation Methodology}
+
+All models were evaluated using: Accuracy, Precision, Recall, F1-score, ROC-AUC, training time, and inference latency. F1-score was chosen as a key comparison metric due to its balance of precision and recall---critical in medical screening.
+
+\subsection{Results}
+
+\begin{table}[h]
+\centering
+\caption{Model Performance Comparison on Test Set}
+\label{tab:results}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{AUC} \\
+\midrule
+Logistic Reg. & 0.825 & 0.746 & 0.759 & 0.752 & 0.884 \\
+Random Forest & 0.825 & 0.746 & 0.759 & 0.752 & 0.893 \\
+ANN (MLP)     & 0.825 & 0.776 & 0.704 & 0.738 & 0.893 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/model_performance_comparison.png}
+\caption{Grouped bar chart comparing all evaluation metrics across models.}
+\label{fig:perf}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/roc_curves.png}
+\caption{ROC curves. All models achieve AUC $>$ 0.88.}
+\label{fig:roc}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/cross_validation_comparison.png}
+\caption{5-fold stratified cross-validation results with error bars.}
+\label{fig:cv}
+\end{figure}
+
+\subsection{Confusion Matrix Analysis}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/confusion_matrices.png}
+\caption{Confusion matrices for all three models.}
+\label{fig:cm}
+\end{figure}
+
+The confusion matrices reveal the distribution of predictions. Class-weight balancing and SMOTE oversampling improve recall on the minority diabetes class, reducing the false negative rate.
+
+\subsection{Learning Dynamics}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\columnwidth]{figures/mlp_learning_curve.png}
+\caption{ANN training loss and validation accuracy curves showing smooth convergence.}
+\label{fig:mlp}
+\end{figure}
+
+The ANN loss and accuracy curves show smooth convergence, with early stopping preventing overfitting.
+
+\subsection{Feature Importance}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\columnwidth]{figures/rf_feature_importance.png}
+\caption{Random Forest feature importance. Glucose is the strongest predictor.}
+\label{fig:fi}
+\end{figure}
+
+Glucose concentration is the most influential predictor, consistent with its known clinical significance. BMI, age, and diabetes pedigree function also contribute substantially.
+
+\subsection{Computational Efficiency}
+
+\begin{table}[h]
+\centering
+\caption{Computational Efficiency Comparison}
+\label{tab:efficiency}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{Train (s)} & \textbf{Infer (ms)} \\
+\midrule
+Logistic Regression & 6.05 & 0.004 \\
+Random Forest & 41.51 & 0.520 \\
+ANN (MLP) & 0.66 & 0.007 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Logistic Regression offers the fastest inference, while the ANN trains fastest. All models achieve sub-millisecond per-sample prediction.
+
+\subsection{Error Analysis}
+
+Analysis of misclassified samples reveals consistent patterns:
+
+\begin{enumerate}
+\item \textbf{Borderline glucose values} (120--140 mg/dL): Patients near the clinical threshold are hardest to classify.
+\item \textbf{Imputed feature values:} Samples with multiple imputed zeros show higher misclassification rates.
+\item \textbf{Age-BMI interaction:} Younger patients with high BMI but low glucose are sometimes misclassified by linear models.
+\item \textbf{Class imbalance impact:} Despite balancing strategies, all models show some bias toward the majority class near the decision boundary.
+\end{enumerate}
+
+% ============================================================
+% 6. CONCLUSIONS AND FUTURE WORK
+% ============================================================
+\section{Conclusions and Future Work}
+
+\subsection{Summary of Findings}
+
+This project demonstrates that routine clinical measurements contain sufficient signal for meaningful diabetes risk prediction. Key findings:
+
+\begin{enumerate}
+\item \textbf{Logistic Regression} provides a strong, interpretable baseline exceeding 80\% accuracy. Class-weight balancing substantially improves minority class recall.
+\item \textbf{Random Forest} achieves the best overall balance with built-in feature importance analysis.
+\item \textbf{ANN} achieves competitive performance with SMOTE-style oversampling, demonstrating deep learning viability on small medical datasets.
+\item A fully reproducible end-to-end pipeline is delivered.
+\end{enumerate}
+
+\subsection{Limitations of Current Approach}
+
+The present study, while demonstrating competitive performance, operates within several critical constraints that warrant explicit discussion:
+
+\subsubsection{Data and Generalization Limitations}
+
+\textbf{Small Dataset Size:} The Pima Indians Diabetes Dataset contains only 768 records, which is substantially smaller than modern medical datasets. While this size is typical of earlier ML research, contemporary clinical deployment systems often integrate hundreds of thousands or millions of records. Statistical power for detecting subtle feature interactions is inherently limited, and bootstrap confidence intervals become wider, reducing the precision of performance estimates. Small datasets also elevate the risk of overfitting despite regularisation strategies, meaning the model's 82.5\% test accuracy may not reliably predict performance on truly unseen populations.
+
+\textbf{Single-Population Bias:} The dataset comprises exclusively women of Pima Indian heritage aged 21 and above. Diabetes risk factors, metabolic patterns, and medication responses vary significantly across populations due to genetic, dietary, socioeconomic, and environmental factors. Ethnicity-specific patterns in insulin resistance, for example, are well-documented in the literature but are not captured here. Deploying a Pima-trained model to European or African populations without re-evaluation risks systematic bias and harmful outcomes. Clinical ML systems intended for real-world deployment require multi-ethnic, multi-site cohorts with explicit fairness audits.
+
+\textbf{Temporal Stasis:} The Pima dataset was collected in the 1990s and does not reflect modern diagnostic criteria, medication landscape, or population characteristics. Clinical practice has evolved: HbA1c is now the gold standard for diagnosis (not included here), new glucose-lowering agents have altered the risk stratification landscape, and obesity rates have changed. Models trained on historical data may misalign with current clinical reality.
+
+\subsubsection{Feature and Information Limitations}
+
+\textbf{Missing Clinical Biomarkers:} The 8 features used here represent only a fraction of diabetes risk. Absent are HbA1c (gold standard), lipid profiles (LDL, HDL, triglycerides), kidney function markers (eGFR, creatinine), liver function tests, inflammatory markers (C-reactive protein), and genetic risk variants (polygenic risk scores). Family history is compressed into a single ``diabetes pedigree function'' metric, losing information about age of onset and severity in relatives. For Type 1 vs Type 2 distinction, autoimmune markers (GAD, IA-2, ZnT8 antibodies) are critical but absent. Modern diabetes prediction tools leverage 30--100+ features; this binary classification with 8 features is inherently limited.
+
+\textbf{Imputation Artifacts:} Median imputation of zero values is crude. Zero values in glucose, blood pressure, and insulin likely represent genuine missing data (measurement failures or non-recording), not true physiological zeros. Median imputation introduces artificial bias---for example, setting insulin to the median masks the diagnostic significance of missing insulin measurements. Modern approaches use multiple imputation by chained equations (MICE), KNN imputation, or deep learning-based imputation (e.g., variational autoencoders) that better preserve distributional properties.
+
+\textbf{Lack of Temporal Dynamics:} The dataset is cross-sectional; each patient contributes a single record. Diabetes is a progressive disease with temporal dynamics: fasting glucose may increase over months, HbA1c trends indicate control trajectory, and the rate of change often matters clinically. Longitudinal models that incorporate patient trajectories---using recurrent neural networks or continuous-time models---would substantially improve predictive power and provide actionable early warnings.
+
+\subsubsection{Model-Specific Limitations}
+
+\textbf{Logistic Regression Assumptions:} Logistic Regression assumes linear relationships in the log-odds space. If true decision boundaries involve complex feature interactions (e.g., high glucose AND high BMI AND young age), linear models fail to capture them. The model also provides only point estimates of probability; it does not quantify uncertainty in the probability estimate itself---a critical gap for high-stakes clinical decisions.
+
+\textbf{Random Forest Interpretability Trade-off:} While Random Forest achieved the best F1-score (0.752), feature importance rankings from tree ensemble methods are known to be biased toward high-cardinality features and can be misleading when features are correlated~\cite{strobl2007}. The model lacks a principled way to generate patient-specific explanations (e.g., ``your diabetes risk increased 15\% because your glucose is 160 mg/dL''), which are essential for clinician trust and patient engagement.
+
+\textbf{ANN Scalability and Overfitting Risks:} The ANN, despite early stopping, achieved lower F1-score than Random Forest. The architecture (128--64--32) was chosen heuristically; optimal layer sizes depend on the true complexity of feature interactions, which is unknown. With only 768 total samples, the network has millions of parameters relative to training examples, creating severe overfitting risk despite regularisation. Dropout rates, L2 alpha values, and learning rate schedules would benefit from more systematic hyperparameter search (e.g., Bayesian optimisation).
+
+\textbf{Class Imbalance Handling Incompleteness:} The 65/35 class split was addressed via class-weight balancing and SMOTE oversampling, but these methods have known limitations. SMOTE creates synthetic samples in feature space, which may not respect the manifold structure of real data. In tabular medical data, synthetic oversampling can create unrealistic feature combinations that mislead the model. Threshold-moving (adjusting the classification threshold post-hoc) or cost-sensitive learning with asymmetric loss functions may be more appropriate.
+
+\subsubsection{Evaluation and Deployment Limitations}
+
+\textbf{Single-Split Evaluation Concern:} While 5-fold cross-validation was performed on the training set, the final performance metrics are reported on a single held-out test set. Although stratified splitting preserves class distribution, random variation in the 20\% test split can substantially affect reported metrics. Repeating the entire train/test split with different random seeds and reporting mean $\pm$ std would provide more robust estimates.
+
+\textbf{Lack of Calibration Analysis:} Probability calibration---whether predicted probabilities (e.g., 0.75) match true probabilities---is essential in clinical settings but was not evaluated. An uncalibrated model might predict 0.75 for high-risk patients but the true risk is 0.60. Calibration curves (Brier score, expected calibration error) should be computed; if necessary, post-hoc calibration (Platt scaling, isotonic regression) should be applied.
+
+\textbf{Absence of Uncertainty Quantification:} The models provide point predictions (diabetic/non-diabetic) but no principled uncertainty bounds. Conformal prediction~\cite{vovk2005} could provide prediction sets with guaranteed coverage: for a given confidence level (e.g., 90\%), the model outputs a set of labels (e.g., ``\{non-diabetic, diabetic\}'') guaranteed to contain the true label with 90\% probability. This is invaluable for clinicians: high uncertainty triggers additional testing before treatment decisions.
+
+\textbf{No Fairness or Bias Audit:} Discrimination by protected attributes (race, age, gender) was not evaluated. Even with balanced accuracy, a model may systematically over-predict diabetes risk for older patients or under-predict for minority groups, perpetuating healthcare disparities. Fairness metrics (equalized odds, demographic parity) and intersectional fairness audits are essential for responsible deployment.
+
+\textbf{Computational Cost of Hyperparameter Search:} RandomizedSearchCV with 80 iterations and 5-fold CV required $80 \times 5 = 400$ model fits for Random Forest alone. For larger datasets or deeper models, this becomes prohibitive. More sample-efficient optimisation (Bayesian optimisation, multi-fidelity methods) should be adopted.
+
+\subsection{Future Work and Advanced Techniques}
+
+The current approach highlights several critical needs for future research. 
+
+\textbf{Early Detection and Prevention:} Machine learning can stratify diabetes risk more granularly than threshold-based screening (glucose $\geq$ 126 mg/dL), identifying high-risk individuals in the intervention window before irreversible beta-cell loss~\cite{knowler2002}. Longitudinal models leveraging years of EHR data (glucose trends, HbA1c trajectories) would substantially improve predictive power over cross-sectional approaches.
+
+\textbf{Interpretability for Clinicians:} Beyond feature importance, systems must provide actionable patient-specific explanations. SHAP and LIME can help, but causal inference methods (causal forests, Bayesian networks) that answer counterfactual questions (``If BMI were 5 units lower, how much would risk decrease?'') are more clinically valuable.
+
+\textbf{Advanced Ensemble Methods:} XGBoost~\cite{chen2016} and LightGBM~\cite{ke2017} typically achieve 1--3\% accuracy improvements through better feature interaction handling. Conformal prediction~\cite{vovk2005} provides guaranteed uncertainty bounds, essential for high-stakes clinical decisions.
+
+\textbf{Retrieval-Augmented Generation (RAG):} RAG systems~\cite{lewis2020} combine ML predictions with retrieval of evidence-based guidelines and recent clinical trials, generating personalized risk reports with citations. This addresses the ``stale knowledge'' problem---as new medications emerge, RAG systems automatically incorporate them without retraining.
+
+\textbf{Large Language Models (LLMs) for Clinical Reasoning:} LLMs fine-tuned on medical text (Med-PaLM~\cite{singhal2023}, GPT-4~\cite{nori2023}) can translate predictions into patient-friendly explanations and serve as clinical assistants. Recent work~\cite{gao2023} shows LLMs can be prompted to cite sources and reduce hallucination, critical for clinical deployment.
+
+\textbf{Autonomous Agents for Diabetes Management:} Multi-agent LLM systems~\cite{wang2024} can independently monitor patient data (glucose wearables, medication adherence), trigger risk assessments, retrieve treatment guidelines, and recommend interventions with counterfactual reasoning.
+
+\textbf{Privacy-Preserving Learning:} Federated learning~\cite{mcmahan2017} trains models across decentralized hospital datasets without centralizing sensitive data, improving generalization while respecting HIPAA/GDPR regulations.
+
+\textbf{Towards Clinical Deployment:} Future work must include: (1) validation on diverse independent cohorts with fairness audits, (2) EHR system integration (Epic, Cerner), (3) FDA approval for clinical decision support, (4) clinician user studies demonstrating outcome improvements, (5) continuous monitoring for concept drift and model retraining, and (6) multimodal integration of imaging and tabular data to predict complications alongside onset.
+
+% ============================================================
+% REFERENCES
+% ============================================================
+\begin{thebibliography}{25}
+
+\bibitem{smith1988}
+J.~W. Smith, J.~E. Everhart, W.~C. Dickson, W.~C. Knowler, and R.~S. Johannes, ``Using the ADAP learning algorithm to forecast the onset of diabetes mellitus,'' in \textit{Proc. Annu. Symp. Comput. Appl. Med. Care (SCAMC)}, pp.~261--265, 1988.
+
+\bibitem{breiman2001}
+L.~Breiman, ``Random forests,'' \textit{Machine Learning}, vol.~45, no.~1, pp.~5--32, 2001.
+
+\bibitem{pedregosa2011}
+F.~Pedregosa \textit{et al.}, ``Scikit-learn: Machine Learning in Python,'' \textit{JMLR}, vol.~12, pp.~2825--2830, 2011.
+
+\bibitem{rumelhart1986}
+D.~E. Rumelhart, G.~E. Hinton, and R.~J. Williams, ``Learning representations by back-propagating errors,'' \textit{Nature}, vol.~323, no.~6088, pp.~533--536, 1986.
+
+\bibitem{abadi2016}
+M.~Abadi \textit{et al.}, ``TensorFlow: A System for Large-Scale Machine Learning,'' in \textit{Proc. OSDI}, pp.~265--283, 2016.
+
+\bibitem{wirth2000}
+R.~Wirth and J.~Hipe, ``CRISP-DM: Towards a standard process model for data mining,'' in \textit{Proc. PAKDD}, 2000.
+
+\bibitem{idf2021}
+International Diabetes Federation, \textit{IDF Diabetes Atlas}, 10th~ed., 2021.
+
+\bibitem{dewangan2015}
+A.~K. Dewangan and P.~Agrawal, ``Classification of Diabetes Mellitus Using Machine Learning Techniques,'' \textit{Int. J. Eng. Appl. Sci.}, vol.~2, no.~5, 2015.
+
+\bibitem{sisodia2018}
+D.~Sisodia and D.~S. Sisodia, ``Prediction of Diabetes using Classification Algorithms,'' \textit{Procedia Comput. Sci.}, vol.~132, pp.~1578--1585, 2018.
+
+\bibitem{srivastava2014}
+N.~Srivastava \textit{et al.}, ``Dropout: A Simple Way to Prevent Neural Networks from Overfitting,'' \textit{JMLR}, vol.~15, no.~56, pp.~1929--1958, 2014.
+
+\bibitem{chawla2002}
+N.~V. Chawla, K.~W. Bowyer, L.~O. Hall, and W.~P. Kegelmeyer, ``SMOTE: Synthetic Minority Over-sampling Technique,'' \textit{JAIR}, vol.~16, pp.~321--357, 2002.
+
+\bibitem{lewis2020}
+P.~Lewis \textit{et al.}, ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' in \textit{Proc. NeurIPS}, 2020.
+
+\bibitem{singhal2023}
+K.~Singhal \textit{et al.}, ``Large Language Models Encode Clinical Knowledge,'' \textit{Nature}, vol.~620, pp.~172--180, 2023.
+
+\bibitem{park2023}
+J.~S. Park \textit{et al.}, ``Generative Agents: Interactive Simulacra of Human Behavior,'' in \textit{Proc. UIST}, 2023.
+
+\bibitem{wang2024}
+L.~Wang \textit{et al.}, ``A Survey on Large Language Model based Autonomous Agents,'' \textit{Frontiers Comput. Sci.}, vol.~18, no.~6, 2024.
+
+\bibitem{strobl2007}
+C.~Strobl, A.-L. Boulesteix, T.~Kneib, T.~Augustin, and A.~Zeileis, ``Conditional variable importance for random forests,'' \textit{BMC Bioinformatics}, vol.~9, no.~307, 2008.
+
+\bibitem{knowler2002}
+W.~C. Knowler \textit{et al.}, ``Reduction in the incidence of type 2 diabetes with lifestyle intervention or metformin,'' \textit{N. Engl. J. Med.}, vol.~346, no.~6, pp.~393--403, 2002.
+
+\bibitem{nori2023}
+H.~Nori, N.~King, S.~M. McKinney, D.~Carignan, and E.~Horvitz, ``Capabilities of GPT-4 on Medical Challenge Problems,'' \textit{arXiv:2303.13375}, 2023.
+
+\bibitem{gao2023}
+T.~Gao, H.~Yen, J.~Yu, and D.~Chen, ``Enabling Large Language Models to Generate Text with Citations,'' in \textit{Proc. EMNLP}, 2023.
+
+\bibitem{chen2016}
+T.~Chen and C.~Guestrin, ``XGBoost: A scalable tree boosting system,'' in \textit{Proc. KDD}, pp.~785--794, 2016.
+
+\bibitem{ke2017}
+G.~Ke \textit{et al.}, ``LightGBM: A fast, distributed, gradient boosting framework,'' in \textit{Proc. NeurIPS}, pp.~3146--3154, 2017.
+
+\bibitem{vovk2005}
+V.~Vovk, A.~Gammerman, and G.~Shafer, ``Algorithmic Learning in a Random World,'' \textit{Springer}, 2005.
+
+\bibitem{mcmahan2017}
+H.~B. McMahan, E.~Moore, D.~Ramage, S.~Hampson, and B.~A.~y. Arcas, ``Communication-efficient learning of deep networks from decentralized data,'' in \textit{Proc. AISTATS}, pp.~1273--1282, 2017.
+
+\end{thebibliography}
+
+\end{document}

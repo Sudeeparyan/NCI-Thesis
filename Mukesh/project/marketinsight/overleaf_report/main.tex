@@ -1,0 +1,323 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{MarketInsight: A Hybrid LSTM-RAG Architecture for Contextually Aware Stock Market Intelligence}
+
+\author{\IEEEauthorblockN{Sudeep}
+\IEEEauthorblockA{MSc in Artificial Intelligence 2026\\
+National College of Ireland\\
+Dublin, Ireland}}
+
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+This paper presents MarketInsight, a hybrid AI system that integrates traditional machine learning, deep learning, and Retrieval-Augmented Generation (RAG) to deliver contextually aware stock market intelligence. The system addresses a critical limitation in existing ML-based financial analysis tools---regime blindness---where time-series models trained solely on historical price data fail during market regime changes caused by geopolitical events or policy shifts. We implement and comparatively evaluate Support Vector Machines (SVM), Random Forest, and a Convolutional Bidirectional LSTM (BiLSTM) for financial news sentiment classification on the Financial PhraseBank dataset, achieving a best accuracy of 93.16\% with SVM. A stacked LSTM network is employed for short-term NVDA stock price forecasting, yielding an MAE of \$20.41 and MAPE of 11.02\%. A RAG agent powered by Google Gemini synthesises quantitative predictions with live news sentiment to override misleading LSTM signals during volatile periods, providing robust investment recommendations via a conversational Streamlit interface.
+\end{abstract}
+
+\begin{IEEEkeywords}
+sentiment analysis, LSTM, stock prediction, RAG, financial NLP, deep learning
+\end{IEEEkeywords}
+
+% ============================================================================
+% I. INTRODUCTION
+% ============================================================================
+\section{Introduction}
+
+The stock market represents one of the most complex adaptive systems in modern economics, where asset prices are influenced by a confluence of quantitative signals and qualitative narratives. Traditional quantitative finance relies on time-series models to capture temporal dependencies in historical price data; however, these models exhibit a critical vulnerability termed \textit{regime blindness}---the inability to detect and adapt to sudden structural breaks caused by exogenous events such as geopolitical crises, pandemics, or unexpected policy interventions \cite{fischer2018deep}. During such regime changes, models trained under normal market conditions produce systematically misleading predictions, potentially leading to catastrophic investment decisions.
+
+Concurrently, the exponential growth of financial news, social media commentary, and analyst reports has created a rich but unstructured information landscape. Natural Language Processing (NLP) techniques, particularly sentiment analysis, have demonstrated significant potential in extracting actionable signals from textual financial data \cite{loughran2011liability, zhang2011stock}. However, most existing systems treat sentiment analysis and price forecasting as isolated tasks, failing to leverage the synergy between quantitative trends and qualitative context.
+
+This work presents MarketInsight, a hybrid AI architecture that addresses these limitations through three integrated components: (1) traditional machine learning models (SVM and Random Forest) for robust financial sentiment classification, (2) a deep learning pipeline (BiLSTM for sentiment, stacked LSTM for price forecasting) that captures sequential dependencies in both textual and temporal data, and (3) a Retrieval-Augmented Generation (RAG) agent \cite{lewis2020retrieval} powered by Google Gemini that acts as the primary decision-maker, synthesising LSTM predictions, live sentiment analysis, and real-time market data to deliver contextually grounded investment recommendations.
+
+The central research question driving this work is: \textit{Can a hybrid LSTM-RAG architecture that integrates real-time financial news sentiment analysis provide more robust and contextually aware stock investment recommendations than traditional time-series forecasting alone?}
+
+The key contributions of this paper are: (i) a comparative evaluation of SVM, Random Forest, and BiLSTM on the Financial PhraseBank benchmark under consistent experimental conditions; (ii) an LSTM-based price forecaster with engineered technical indicators applied to highly volatile NVDA stock; (iii) a novel RAG-first hybrid decision architecture where the language model overrides quantitative signals during detected regime changes; and (iv) a comprehensive error analysis and computational efficiency evaluation across all models.
+
+The remainder of this paper is organised as follows: Section II reviews related work, Section III justifies model choices, Section IV details the methodology, Section V presents evaluation results, and Section VI concludes with limitations and future directions.
+
+% ============================================================================
+% II. LITERATURE REVIEW
+% ============================================================================
+\section{Literature Review}
+
+Financial sentiment analysis has evolved significantly from lexicon-based approaches to sophisticated deep learning architectures. Loughran and McDonald \cite{loughran2011liability} demonstrated that general-purpose sentiment lexicons such as the Harvard General Inquirer perform poorly in financial contexts, as domain-specific terms (e.g., ``liability'' or ``tax'') carry different semantic orientations in finance. Their work established the necessity for finance-specific NLP resources, a principle that directly motivates our use of the Financial PhraseBank dataset \cite{malo2014good}.
+
+Malo et al. \cite{malo2014good} created the Financial PhraseBank by having 5--8 financial experts annotate 4,845 sentences from English-language financial news. The \textit{sentences\_allagree} subset, which we employ, contains only sentences with 100\% inter-annotator agreement, ensuring maximum label reliability. This dataset has become the gold-standard benchmark for financial sentiment classification, enabling fair comparison across studies.
+
+Support Vector Machines (SVMs) have been widely applied to text classification tasks due to their effectiveness in high-dimensional feature spaces \cite{cortes1995support}. When combined with TF-IDF representations incorporating sublinear term frequency scaling and n-gram features, SVMs consistently achieve competitive performance on financial sentiment benchmarks. Random Forests \cite{breiman2001random} provide a complementary ensemble approach, offering interpretability through feature importance analysis while maintaining robustness against overfitting via bootstrap aggregation.
+
+In the deep learning domain, recurrent architectures have demonstrated superior capability for sequential text processing. Hochreiter and Schmidhuber \cite{hochreiter1997long} introduced Long Short-Term Memory (LSTM) networks to address the vanishing gradient problem in standard RNNs, enabling learning of long-range dependencies. Graves and Schmidhuber \cite{graves2005framewise} extended this with bidirectional processing, allowing models to capture both forward and backward context. Kim \cite{kim2014convolutional} showed that convolutional neural networks can effectively extract local n-gram features from text, motivating hybrid Conv-LSTM architectures that combine local pattern detection with sequential modelling.
+
+For stock price prediction, Fischer and Krauss \cite{fischer2018deep} conducted a large-scale comparison of LSTM networks against traditional statistical methods on S\&P 500 constituents, finding that deep learning approaches captured non-linear temporal dependencies that eluded conventional autoregressive models. Nelson et al. \cite{nelson2017stock} further validated LSTM effectiveness for short-term price movement prediction, though they noted significant performance degradation during high-volatility periods---a limitation our RAG architecture explicitly addresses.
+
+Araci \cite{araci2019finbert} introduced FinBERT, a BERT-based model fine-tuned on financial communication corpora, demonstrating that pre-trained language models achieve state-of-the-art financial sentiment classification. While FinBERT sets a strong baseline, its computational requirements are significantly higher than traditional ML approaches, motivating our investigation of whether simpler models can achieve comparable performance on curated datasets.
+
+A critical gap in the existing literature is the \textit{integration} of sentiment analysis with price forecasting in a manner that accounts for regime changes. Lewis et al. \cite{lewis2020retrieval} introduced Retrieval-Augmented Generation, which grounds language model outputs in retrieved factual evidence. Our work extends this paradigm to financial decision-making, where the RAG agent retrieves live market data and news to provide context-aware recommendations that override purely quantitative signals during detected anomalies.
+
+% ============================================================================
+% III. CHOICE OF METHODS
+% ============================================================================
+\section{Choice of Methods}
+
+The selection of models was guided by three criteria: (i) coverage of both traditional ML and deep learning paradigms as required by the project specification, (ii) suitability for the specific data characteristics, and (iii) complementary strengths enabling meaningful comparative analysis.
+
+\textbf{Support Vector Machine (LinearSVC):} Selected for its proven efficiency on high-dimensional sparse data such as TF-IDF vectors \cite{cortes1995support}. The linear kernel enables fast training on the 10,000-dimensional feature space, while the max-margin objective provides strong generalisation guarantees. We apply probability calibration via \texttt{CalibratedClassifierCV} to enable ROC analysis.
+
+\textbf{Random Forest:} Chosen as a complementary ensemble method that provides interpretability through feature importance rankings \cite{breiman2001random}. The bagging mechanism reduces variance, and balanced subsample weighting addresses class imbalance without explicit oversampling.
+
+\textbf{BiLSTM (Conv1D + Bidirectional LSTM):} Designed to capture both local lexical patterns (via two Conv1D layers) and long-range sequential dependencies (via a 2-layer bidirectional LSTM) \cite{graves2005framewise, kim2014convolutional}. The architecture progresses from Conv1D(128, kernel=5) $\rightarrow$ Conv1D(64, kernel=3) $\rightarrow$ BiLSTM(64$\times$2) $\rightarrow$ BatchNorm $\rightarrow$ FC(128) $\rightarrow$ FC(64) $\rightarrow$ Output, with dropout (0.25--0.3) and label smoothing (0.1) for regularisation.
+
+\textbf{Stacked LSTM Price Forecaster:} A 3-layer LSTM (128 $\rightarrow$ 64 $\rightarrow$ 32 hidden units) for next-day closing price prediction using an 8-feature input vector comprising Close, Volume, MA5, MA20, MA50, RSI, MACD, and rolling volatility over a 60-day lookback window \cite{hochreiter1997long, fischer2018deep}. The decreasing hidden dimension acts as a learned compression of temporal information.
+
+\textbf{RAG Agent (Gemini + yfinance):} A Retrieval-Augmented Generation agent \cite{lewis2020retrieval} that retrieves live stock data, analyst recommendations, and news via the Yahoo Finance API, applies the trained SVM for headline sentiment scoring, and uses Google Gemini to synthesise contextually aware recommendations. The agent treats the LSTM output as one signal among many, overriding it when news sentiment conflicts with quantitative predictions.
+
+% ============================================================================
+% IV. METHODOLOGY
+% ============================================================================
+\section{Methodology}
+
+This section describes the end-to-end pipeline following the CRISP-DM framework, progressing from data acquisition through preprocessing, feature engineering, model training, and deployment.
+
+\subsection{Data Acquisition}
+
+Two complementary data sources are employed:
+
+\textbf{Financial PhraseBank} \cite{malo2014good}: The \textit{sentences\_allagree} subset containing 2,264 English-language financial news sentences with expert-annotated sentiment labels (positive, neutral, negative). The class distribution is imbalanced: neutral (59.4\%), positive (28.0\%), and negative (12.6\%).
+
+\textbf{Historical Stock Prices:} Five years of daily OHLCV (Open, High, Low, Close, Volume) data for five major technology equities (NVDA, AAPL, MSFT, GOOGL, AMZN) retrieved programmatically via the \texttt{yfinance} Python library. Each ticker contributes approximately 1,255 trading days. NVDA serves as the primary ticker for LSTM training due to its high volatility (51.6\% annualised), which provides a challenging and realistic test case.
+
+\subsection{Exploratory Data Analysis}
+
+Descriptive statistics reveal the sentiment corpus has a mean sentence length of 121.96 characters (22.44 words), with considerable variance (std = 56.24 characters). The class imbalance (neutral:positive:negative $\approx$ 4.7:2.2:1) necessitates balanced class weighting during training. Word cloud analysis reveals distinct lexical signatures: positive sentences contain terms related to growth and profit, while negative sentences feature loss-related vocabulary.
+
+Stock price analysis reveals strong inter-ticker correlation in both prices ($r > 0.85$) and daily returns ($r \approx 0.5$--$0.7$), confirming that technology sector stocks exhibit co-movement. Augmented Dickey-Fuller testing on NVDA closing prices confirms non-stationarity ($p > 0.05$), validating the use of technical indicators (returns, RSI, MACD) that induce stationarity.
+
+\subsection{Preprocessing}
+
+\textbf{Text Pipeline:} Raw sentences undergo lowercasing, removal of non-alphabetic characters, and whitespace normalisation. For traditional ML models, TF-IDF vectorisation is applied with 10,000 maximum features, (1,3)-gram range, sublinear term frequency scaling, and minimum document frequency of 2. For the BiLSTM, a custom word-level tokeniser maps text to integer sequences (vocabulary = 15,000), zero-padded to a maximum length of 120 tokens. The data is split 80/20 with stratification preserving class proportions. Balanced class weights are computed via \texttt{sklearn.utils.class\_weight.compute\_class\_weight}.
+
+\textbf{Price Pipeline:} Eight engineered features are computed: Close, Volume, 5/20/50-day moving averages, 14-day RSI, MACD (12/26-day EMA crossover), and 20-day rolling volatility. MinMaxScaler normalisation is applied, and sliding windows of 60 timesteps generate input sequences for next-day close prediction. An 85/15 chronological split preserves temporal ordering.
+
+\subsection{Model Training}
+
+\textbf{SVM:} Hyperparameter $C$ is optimised via \texttt{GridSearchCV} over $\{0.05, 0.1, 0.5, 1, 5, 10\}$ using 5-fold stratified cross-validation with weighted F1 scoring. The best model is wrapped in \texttt{CalibratedClassifierCV} for probability estimation. Training completes in 19.5 seconds.
+
+\textbf{Random Forest:} A 72-combination grid search over \texttt{n\_estimators} $\in \{500, 700, 1000\}$, \texttt{max\_depth} $\in \{50, 80, \text{None}\}$, \texttt{min\_samples\_split} $\in \{2,3\}$, \texttt{min\_samples\_leaf} $\in \{1,2\}$, and \texttt{max\_features} $\in \{\text{sqrt, log2}\}$ is conducted with 5-fold stratified CV. Training requires 540 seconds due to ensemble complexity.
+
+\textbf{BiLSTM:} Trained for up to 80 epochs with AdamW optimiser (lr=$10^{-3}$, weight decay=$10^{-4}$), weighted CrossEntropyLoss with label smoothing (0.1), gradient clipping (max norm=1.0), ReduceLROnPlateau scheduling (factor=0.5, patience=6), and early stopping (patience=15). A 12\% validation split from training data monitors generalisation.
+
+\textbf{LSTM Price:} Trained for up to 150 epochs with Adam optimiser (lr=$10^{-3}$), MSE loss, ReduceLROnPlateau (factor=0.5, patience=7), and early stopping (patience=15). Training takes 123.9 seconds on CPU.
+
+% ============================================================================
+% V. EVALUATION
+% ============================================================================
+\section{Evaluation}
+
+\subsection{Sentiment Classification Results}
+
+Table~\ref{tab:sentiment} summarises the comparative performance of all three sentiment models.
+
+\begin{table}[H]
+\centering
+\caption{Sentiment Classification Performance}
+\label{tab:sentiment}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{F1} & \textbf{Precision} & \textbf{Recall} \\
+\midrule
+SVM & \textbf{0.9316} & \textbf{0.9310} & \textbf{0.9308} & \textbf{0.9316} \\
+Random Forest & 0.8764 & 0.8725 & 0.8733 & 0.8764 \\
+BiLSTM & 0.8631 & 0.8601 & 0.8620 & 0.8631 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The SVM achieves the highest performance across all metrics (93.16\% accuracy, 0.931 F1), outperforming both the ensemble and deep learning approaches. This result aligns with the findings of Malo et al. \cite{malo2014good}, who reported that linear models perform well on the Financial PhraseBank due to the discriminative power of financial vocabulary in high-dimensional TF-IDF space. The Random Forest (87.64\%) benefits from its ability to capture non-linear feature interactions but is penalised by the class imbalance, achieving only 75.4\% recall on the negative class. The BiLSTM (86.31\%) underperforms relative to TF-IDF-based models, likely due to the limited dataset size (2,264 samples) being insufficient for the deep architecture's parameter count.
+
+Fig.~\ref{fig:confusion} shows the confusion matrices, revealing that all models achieve high neutral-class recall ($>$94\%) but struggle with negative sentiment, which constitutes only 12.6\% of the dataset.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/confusion_matrices.png}
+\caption{Confusion matrices for SVM, Random Forest, and BiLSTM sentiment classifiers.}
+\label{fig:confusion}
+\end{figure}
+
+Fig.~\ref{fig:roc} presents ROC curves confirming strong discrimination across all classes, with SVM achieving the highest AUC consistently.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/roc_curves.png}
+\caption{One-vs-Rest ROC curves for all sentiment models.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{LSTM Price Forecasting Results}
+
+\begin{table}[H]
+\centering
+\caption{LSTM Price Forecasting Performance (NVDA)}
+\label{tab:lstm}
+\begin{tabular}{lc}
+\toprule
+\textbf{Metric} & \textbf{Value} \\
+\midrule
+MAE & \$20.41 \\
+RMSE & \$21.73 \\
+R\textsuperscript{2} & $-7.759$ \\
+MAPE & 11.02\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The LSTM achieves an MAE of \$20.41 and MAPE of 11.02\% on the NVDA test set. The negative R\textsuperscript{2} value ($-7.76$) indicates that the model performs worse than a simple mean predictor on the held-out test period. This result, while superficially poor, warrants contextual interpretation: NVDA experienced a dramatic price surge from approximately \$12 to \$207 over the 5-year period, with the test set (final 15\%) capturing the most volatile recent segment characterised by extreme AI-driven valuation shifts. Fischer and Krauss \cite{fischer2018deep} similarly documented LSTM degradation during regime-change periods, validating our finding and directly motivating the RAG override mechanism.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/lstm_prediction.png}
+\caption{LSTM price predictions vs. actual NVDA prices with $\pm$RMSE confidence band.}
+\label{fig:lstm_pred}
+\end{figure}
+
+Fig.~\ref{fig:learning} shows the learning curves for both deep learning models, confirming convergence and appropriate early stopping behaviour.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{figures/learning_curves.png}
+\caption{Training and validation learning curves for BiLSTM (accuracy/loss) and LSTM Price (MAE/MSE).}
+\label{fig:learning}
+\end{figure}
+
+\subsection{Error Analysis}
+
+Table~\ref{tab:error} presents per-class error rates across all sentiment models.
+
+\begin{table}[H]
+\centering
+\caption{Per-Class Error Rates}
+\label{tab:error}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{Negative} & \textbf{Neutral} & \textbf{Positive} \\
+\midrule
+SVM & 0.164 & \textbf{0.022} & 0.132 \\
+Random Forest & 0.246 & 0.029 & 0.290 \\
+BiLSTM & 0.393 & 0.050 & 0.211 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The negative class exhibits the highest error rates across all models (16.4\%--39.3\%), attributable to two factors: (i) class imbalance (only 61 negative test samples), and (ii) semantic overlap between ``negative'' and ``neutral'' financial statements where hedging language introduces ambiguity. The BiLSTM's 39.3\% negative error rate suggests that word-level embeddings trained on limited data fail to capture subtle negative sentiment cues that TF-IDF n-grams detect effectively.
+
+For the LSTM price model, error distribution analysis (Fig.~\ref{fig:lstm_pred}) reveals a right-skewed pattern with mean error of \$14.78, indicating systematic underprediction during the rapid price appreciation phase---consistent with the mean-reverting bias inherent in MinMax-scaled regression targets.
+
+\subsection{Computational Efficiency}
+
+\begin{table}[H]
+\centering
+\caption{Inference Latency and Training Time}
+\label{tab:latency}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{Latency (ms/sample)} & \textbf{Train Time (s)} \\
+\midrule
+SVM & \textbf{0.044} & 19.5 \\
+Random Forest & 1.181 & 540.0 \\
+BiLSTM & 0.716 & 219.9 \\
+LSTM Price & --- & 123.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+SVM achieves the lowest inference latency (0.044 ms/sample), making it the optimal choice for the real-time RAG pipeline where headline sentiment scoring must not bottleneck the conversational response time. The Random Forest is 27$\times$ slower, primarily due to tree traversal overhead across 500+ estimators.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/model_comparison.png}
+\caption{Comparative bar chart of accuracy, F1, precision, and recall across sentiment models.}
+\label{fig:comparison}
+\end{figure}
+
+\subsection{RAG Agent Evaluation}
+
+The Retrieval-Augmented Generation (RAG) agent represents the architectural centrepiece of MarketInsight, embodying a paradigm shift from purely predictive systems to \textit{agentic AI} architectures that reason over heterogeneous information sources in real time. Unlike conventional chatbots that rely solely on parametric knowledge encoded during pre-training, the RAG agent dynamically retrieves live market data, analyst recommendations, and breaking news headlines at inference time, grounding its responses in factual, up-to-date evidence \cite{lewis2020retrieval}. This grounding mechanism is critical in financial contexts where information asymmetry and temporal dynamics render static models unreliable within hours of training.
+
+The agent operates as an \textit{orchestrator} that coordinates multiple specialised sub-components: (i) the Yahoo Finance API for structured financial data retrieval (price, P/E ratio, 52-week range, analyst consensus), (ii) the trained SVM model for real-time headline sentiment classification, and (iii) the LSTM price forecaster for quantitative trend estimation. The Gemini large language model then acts as the reasoning engine, synthesising these heterogeneous signals through a carefully engineered prompt template that encodes domain-specific decision heuristics---most importantly, the instruction to \textit{prioritise news sentiment over LSTM predictions when the two signals conflict}.
+
+This multi-signal fusion approach draws on principles from the broader AI agent literature, where autonomous systems must balance exploitation of learned models with exploration of new information. In MarketInsight, the RAG agent implements a form of \textit{epistemic override}: when the confidence-weighted sentiment signal contradicts the LSTM's extrapolative prediction, the agent downgrades the quantitative signal and surfaces qualitative context to the user. This design acknowledges a fundamental asymmetry---LSTM models cannot represent \textit{unknown unknowns} (events absent from training data), whereas the RAG retrieval mechanism can surface precisely these novel events through live news feeds.
+
+The agent is evaluated qualitatively through two representative case studies:
+
+\textbf{Case 1 (Normal Market):} When LSTM predicts a bullish trend and news sentiment is positive, the agent delivers a confident ``buy'' recommendation supported by convergent signals---LSTM trend, positive sentiment, and strong analyst consensus.
+
+\textbf{Case 2 (Regime Change):} When LSTM still predicts bullish (based on recent price momentum) but live news headlines indicate geopolitical risk, the agent detects the sentiment-LSTM conflict and issues a cautionary warning, overriding the quantitative signal. This behaviour directly addresses the regime blindness problem identified in the introduction.
+
+A key advantage of this agentic approach is its \textit{graceful degradation}: if any sub-component fails (e.g., the Yahoo Finance API is unreachable, or the LSTM produces anomalous outputs), the agent can still generate meaningful recommendations using the remaining available signals, unlike monolithic models that fail entirely when any input is missing.
+
+% ============================================================================
+% VI. CONCLUSIONS AND FUTURE WORK
+% ============================================================================
+\section{Conclusions and Future Work}
+
+This paper presented MarketInsight, a hybrid AI system integrating traditional ML, deep learning, and RAG for contextually aware stock market intelligence. Our experimental results demonstrate that:
+
+\begin{enumerate}
+\item SVM with TF-IDF features achieves 93.16\% accuracy on financial sentiment classification, outperforming both Random Forest (87.64\%) and BiLSTM (86.31\%), confirming that high-dimensional linear models remain highly competitive for domain-specific text classification on curated datasets.
+\item LSTM price forecasting on volatile NVDA stock yields 11.02\% MAPE but a negative R\textsuperscript{2}, highlighting the fundamental limitation of purely quantitative approaches during rapid market regime changes.
+\item The RAG-first hybrid architecture addresses this limitation by treating LSTM predictions as one input signal among many, enabling context-aware decision-making that accounts for real-world events unobservable in historical price data.
+\end{enumerate}
+
+\subsection{Discussion: Traditional ML vs. Deep Learning}
+
+A noteworthy finding is the superiority of SVM over BiLSTM on the Financial PhraseBank. This outcome, while seemingly counterintuitive given the prevailing narrative around deep learning dominance, is consistent with established machine learning theory. With only 2,264 training samples and a vocabulary dominated by domain-specific financial terms, the TF-IDF representation captures the most discriminative features directly---trigrams such as ``operating profit increased'' or ``net loss widened'' serve as near-deterministic class indicators. The BiLSTM, by contrast, must learn these representations implicitly from limited training data, a setting where its higher parameter count becomes a liability rather than an asset. This finding underscores an important practical lesson: \textit{model complexity should be calibrated to dataset scale}, and practitioners should not default to deep learning without considering whether traditional approaches are sufficient for the available data.
+
+\subsection{Current Limitations}
+
+Despite the promising results, MarketInsight has several limitations that constrain its real-world applicability:
+
+\begin{enumerate}
+\item \textbf{Dataset Scale:} The Financial PhraseBank (2,264 sentences) is insufficient for training large deep learning architectures. The BiLSTM's 39.3\% negative-class error rate is a direct consequence of this limitation, as the model has only 61 negative examples in the test set to learn from.
+\item \textbf{Single-Ticker LSTM:} The price forecaster is trained exclusively on NVDA. Its performance on less volatile or differently structured equities (e.g., stable blue-chip stocks, commodities, or forex pairs) is unvalidated. Transfer learning across tickers is non-trivial due to differing volatility regimes and market microstructures.
+\item \textbf{Tokenisation:} The word-level tokeniser lacks subword modelling capabilities (e.g., Byte-Pair Encoding or WordPiece). This means morphological variants of sentiment-bearing terms (``profitable'' vs. ``profitability'' vs. ``unprofitable'') are treated as entirely separate tokens, potentially missing crucial semantic relationships.
+\item \textbf{RAG Evaluation Gap:} The RAG agent's quality is inherently tied to Gemini's general-purpose reasoning capabilities and cannot be quantitatively benchmarked against ground-truth investment outcomes due to the forward-looking nature of financial recommendations. There is no established metric for evaluating the \textit{contextual appropriateness} of AI-generated investment advice.
+\item \textbf{Temporal Data Leakage Risk:} While the LSTM uses chronological splitting, the sentiment models use random stratified splitting. In a production system, a strict temporal split would be necessary to prevent future information leaking into training.
+\item \textbf{Latency and Scalability:} The current system processes queries sequentially. The RAG pipeline's end-to-end latency---comprising API calls to Yahoo Finance, SVM inference, LSTM forward pass, and Gemini generation---may not meet the sub-second requirements of institutional trading systems.
+\end{enumerate}
+
+\subsection{Proposed Solutions and Future Work}
+
+Several concrete extensions address the identified limitations:
+
+\begin{enumerate}
+\item \textbf{Pre-trained Language Models:} Replacing the BiLSTM with FinBERT \cite{araci2019finbert} or domain-adapted BERT variants would leverage transfer learning from large financial corpora, overcoming the small dataset limitation. Fine-tuning FinBERT on the Financial PhraseBank requires fewer than 1,000 training steps and has been shown to achieve 95\%+ accuracy on the same benchmark.
+\item \textbf{Multi-Ticker Generalisation:} Training the LSTM on a diverse portfolio of equities across sectors (technology, healthcare, energy, finance) with ticker-specific embedding layers would enable cross-sector generalisation. Alternatively, a foundation model approach using a single large LSTM pre-trained on all tickers with fine-tuning per ticker could capture shared market dynamics.
+\item \textbf{Advanced Tokenisation:} Replacing the word-level tokeniser with SentencePiece or BPE tokenisation would capture subword morphology and handle out-of-vocabulary financial terms (e.g., company-specific product names or acronyms) more robustly.
+\item \textbf{Agentic Evaluation Frameworks:} Developing a backtesting framework where the RAG agent's historical recommendations are evaluated against actual subsequent price movements would enable quantitative evaluation. Metrics such as \textit{recommendation accuracy} (percentage of buy signals followed by positive returns within 5/30 days) and \textit{risk-adjusted alpha} could be computed.
+\item \textbf{Multi-Step Forecasting:} Extending the LSTM to generate 5-day and 30-day price forecasts using attention mechanisms \cite{fischer2018deep} would provide investors with short-, medium-, and long-term outlooks, enabling more nuanced portfolio decisions.
+\item \textbf{Explainability and Compliance:} Integrating SHAP (SHapley Additive exPlanations) values for the SVM and Random Forest models, and attention visualisation for the BiLSTM, would provide interpretable explanations for each prediction---a requirement for regulatory compliance under emerging AI governance frameworks such as the EU AI Act.
+\item \textbf{Production Deployment:} Containerising the system with Docker, implementing model versioning via MLflow, and deploying behind a FastAPI endpoint with Redis caching for repeated queries would transform MarketInsight from a research prototype to a production-ready financial intelligence platform.
+\end{enumerate}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

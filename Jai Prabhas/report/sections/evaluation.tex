@@ -1,0 +1,23 @@
+\section{Evaluation}
+We evaluate exact match, BLEU-1, ROUGE-L, hallucination rate, update latency, and inference latency under rolling memory edits. Confusion matrices are reported for intent routing and hallucination-risk classification.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/exact_match_over_edits_20260415_144016.png}
+\caption{Exact match trends across rolling edits.}
+\label{fig:em_over_edits}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/update_latency_over_edits_20260415_144016.png}
+\caption{Update latency across rolling edits.}
+\label{fig:update_latency}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/hallucination_over_edits_20260415_144016.png}
+\caption{Hallucination rate trends across rolling edits.}
+\label{fig:hallucination_over_edits}
+\end{figure}

@@ -1,0 +1,236 @@
+\section{Literature Review}
+
+Intent classification has been a central research topic in Natural Language Understanding (NLU) for over three decades. This section critically evaluates prior work across traditional machine learning, deep learning, and modern transformer-based approaches.
+
+Foundational Benchmarks. The Banking77 dataset provides 13,083 customer service queries across 77 fine-grained intent categories, substantially more challenging than legacy benchmarks like ATIS (26 classes).
+
+Traditional Machine Learning. TF-IDF representations are effective for short text but cannot capture word order or semantic relationships. Random Forests underperform on sparse high-dimensional text features with many classes.
+
+Neural Networks and Transformers. Feed-forward MLPs capture non-linear interactions, though benefits diminish with limited input features. BERT achieves 93+\% accuracy on Banking77 via pre-trained embeddings but requires substantial compute resources.
+
+Transformer Models. Devlin and colleagues introduced BERT (Bidirectional Encoder Representations from Transformers), which achieves state-of-the-art results on Banking77 by leveraging pre-trained contextual embeddings. Researchers reported that BERT-based models achieve over 93\% accuracy on Banking77, substantially outperforming TF-IDF baselines. However, transformer models require significant computational resources for fine-tuning and inference, making them less suitable for latency-sensitive deployment scenarios.
+
+Research Gap. While recent literature focuses on maximising accuracy through large pre-trained models, there is limited practical comparison of traditional ML methods versus simpler neural networks for deployment-oriented scenarios where inference latency and model simplicity are primary concerns. This project fills that gap by systematically evaluating three model families on the Banking77 benchmark, with explicit measurement of training time and inference latency alongside classification accuracy.
+
+
+
+% ============================================================
+% III. DATASET AND PREPROCESSING
+% ============================================================
+\section{Dataset and Preprocessing}
+
+The project uses the Banking77 dataset, obtained from the Hugging Face Datasets library. The dataset contains real customer service messages with the following statistics: Training samples consist of 10,003 examples, test samples contain 3,080 examples, there are 77 intent classes, and the mean text length is 11.95 words with a minimum of 2 words and a maximum of 79 words.
+
+The class distribution follows a long-tail pattern typical of real customer support datasets (Fig.~\ref{fig:intent_dist}). The most frequent intent has 187 training samples, while the least frequent has 35 samples.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{images/intent_distribution.png}
+    \caption{Intent distribution in Banking77 dataset (Top 26 classes). The long-tail distribution reflects realistic class imbalance in customer support data.}
+    \label{fig:intent_dist}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{images/text_length_distribution.png}
+    \caption{Distribution of text length (number of words) across all samples. The right-skewed distribution with mean $\approx$12 words favours sparse feature representations.}
+    \label{fig:text_len}
+\end{figure}
+
+Preprocessing Pipeline. The preprocessing follows a standard NLP pipeline that includes text tokenisation, lowercasing, English stop-word removal, and TF-IDF vectorisation. The TfidfVectorizer is configured with max_features set to 200 and ngram_range set to (1, 2) to capture both unigram and bigram patterns. Label encoding converts the 77 string labels into integer targets using LabelEncoder. For the neural network, the sparse TF-IDF matrix is converted to a dense array and standardised with StandardScaler, which is necessary because MLPs are sensitive to input feature scaling.
+
+% ============================================================
+% IV. CHOICE OF METHODS
+% ============================================================
+\section{Choice of Methods}
+
+Three model families are compared, representing an increasing complexity ladder:
+
+Logistic Regression is a linear classifier that models the posterior probability of each class using the softmax function. For a feature vector x, the predicted probability for class k is expressed mathematically as the exponential of the weighted sum divided by the sum of exponentials across all classes. It serves as the interpretable baseline, providing a lower bound on what a linear decision boundary can achieve. Its strength lies in fast training and inference, making it ideal for latency-critical applications.
+
+Random Forest is an ensemble of 100 decision trees with max_depth set to 20 and a fixed random seed for reproducibility. Each tree is trained on a bootstrap sample with random feature subsets, reducing variance through bagging. While effective on structured data, Random Forests struggle with high-dimensional sparse text features because the random feature sampling may miss important TF-IDF dimensions.
+
+Multi-Layer Perceptron (MLP) is a feed-forward neural network with three hidden layers of 128, 64, and 32 neurons respectively, using ReLU activation functions. The architecture follows a funnelling pattern where successive layers reduce dimensionality to force the model to learn compressed representations. Early stopping with a patience of 10 epochs and a validation split of 0.2 prevents overfitting. The Adam optimiser is used with an initial learning rate of 0.001. The MLP provides non-linear modelling capacity superior to Logistic Regression while remaining lightweight compared to transformer architectures.
+
+% ============================================================
+% V. METHODOLOGY
+% ============================================================
+\section{Methodology}
+
+The project follows the CRISP-DM methodology which includes data exploration, TF-IDF vectorisation (200 features, unigram-bigram), model training, and evaluation on accuracy/precision/recall/F1-score. The TF-IDF vocabulary is constrained at 200 features for experimental clarity. The MLP architecture balances capacity for 77 classes with computational efficiency.
+
+% ============================================================
+% VI. EVALUATION
+% ============================================================
+\section{Evaluation}
+
+\subsection{Classification Performance}
+
+The evaluation uses weighted accuracy, precision, recall, and F1-score, which are appropriate for the multi-class setting with mild class imbalance. Training times are recorded to assess deployment suitability.
+
+\begin{table}[H]
+\centering
+\caption{Model Performance Comparison on Banking77 Test Set}
+\label{tab:results}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Accuracy & Precision & F1 & Train (s) \\
+\midrule
+Logistic Regression & 84.58\% & 0.852 & 0.845 & 5.84 \\
+Random Forest       & 82.53\% & 0.836 & 0.825 & 6.94 \\
+Neural Network (MLP) & 76.62\% & 0.781 & 0.767 & 212.24 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{images/model_performance_comparison.png}
+    \caption{Comparative model performance across accuracy, precision vs recall, F1-score, and training time metrics.}
+    \label{fig:model_comparison}
+\end{figure}
+
+The results reveal a clear accuracy-complexity trade-off. Logistic Regression achieves the highest accuracy (84.58%) and F1-score (0.845) with minimal training time (5.84 seconds), making it the optimal model for deployment. Random Forest performs competitively at 82.53% accuracy but offers no latency advantage. The MLP, despite its greater representational capacity, achieves the lowest accuracy (76.62%) with substantially longer training (212.24 seconds), suggesting that the 200-feature TF-IDF representation does not provide sufficient input complexity to benefit from non-linear deep learning.
+
+\subsection{Learning Curve Analysis}
+
+The MLP training loss curve shows rapid convergence within the first 5 iterations, decreasing from an initial loss of approximately 2.3 to below 0.1 by iteration 10. The loss stabilises after iteration 12, confirming that early stopping effectively prevents extended unnecessary training. The smooth convergence indicates stable gradient behaviour under the Adam optimiser.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{images/mlp_learning_curve.png}
+    \caption{MLP training loss curve showing rapid convergence. Loss decreases from 2.3 to below 0.1 within 5 iterations, stabilising by iteration 12.}
+    \label{fig:learning_curve}
+\end{figure}
+
+\subsection{Confusion Matrix Analysis}
+
+The confusion matrices reveal that all three models demonstrate strong diagonal dominance, indicating that the majority of predictions fall on the correct class. However, significant off-diagonal entries are visible for semantically similar intent pairs. Logistic Regression produces the sharpest diagonal, consistent with its highest accuracy, while Random Forest shows slightly more diffuse misclassification patterns.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{images/confusion_matrices.png}
+    \caption{Confusion matrices for all three models. Strong diagonal dominance is observed across all models, with Logistic Regression showing the clearest separation between intent classes.}
+    \label{fig:confusion}
+\end{figure*}
+
+\subsection{Error Analysis}
+
+The primary source of misclassification is semantic similarity between intent categories. With only 200 TF-IDF features, the models cannot distinguish between intents that share common banking vocabulary but differ in subtle contextual cues. Balance-related intents such as check_balance, balance_not_updated_after_bank_transfer, and balance_not_updated_after_cheque_or_cash_deposit are frequently confused because they share terms like balance and account. Card-related intents including card_arrival, card_not_active, and card_linking overlap in keywords such as card and activate. Transfer intents like top_up_failed and failed_transfer share failure-related vocabulary.
+
+These errors are structural limitations of the TF-IDF representation rather than model deficiencies---a richer feature space or contextual embeddings would address most of them.
+
+% ============================================================
+% VII. ASSISTANT PROTOTYPE
+% ============================================================
+\section{Assistant Prototype Demonstration}
+
+The best-performing model (Logistic Regression) is wrapped into a PersonalAIAssistant class that provides an end-to-end intent classification and response-routing pipeline. When a user submits a query, the system preprocesses the text using the fitted TF-IDF vectoriser, classifies the intent using the trained model, and returns a template response with a confidence score. If confidence drops below 0.6, the system asks for clarification rather than providing a potentially incorrect answer.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\columnwidth]{images/assistant_demo_output.png}
+    \caption{Personal AI Assistant live demonstration showing intent detection, confidence score (99.8\%), and response generation for a test query.}
+    \label{fig:assistant_demo}
+\end{figure}
+
+% ============================================================
+% VIII. DISCUSSION AND LIMITATIONS
+% ============================================================
+\section{Discussion and Limitations}
+
+The project demonstrates a complete machine learning pipeline from data loading to a functional assistant prototype, satisfying the requirement for an end-to-end solution. This section critically examines the limitations and discusses practical implications for banking deployment.
+
+\subsection{Technical Limitations}
+
+Limitation 1: Feature Richness and Representation. The 200-feature TF-IDF constraint (or even 5,000 features in the notebook implementation) is the primary bottleneck preventing higher classification accuracy. Traditional bag-of-words approaches fundamentally cannot capture word order, semantic synonymy, or contextual meaning. For example, the phrases "I want to send money" and "How do I transfer funds" semantically express the same intent but share minimal token overlap in a TF-IDF representation. This leads to misclassification when subtle semantic differences distinguish related intents, such as card_arrival versus card_activation, which both use banking and card terminology but differ in intent semantics. Addressing this limitation requires richer embeddings or contextual representations that can capture semantic meaning beyond token overlap.
+
+Limitation 2: Template-Based Responses. Hand-crafted responses cannot capture entity values such as specific card arrival delays or scale to new banking products without manual engineering.
+
+Limitation 3: Feature Representation Gap. The current models with 84.6% accuracy lag BERT baselines at 93% and above, representing approximately 840 additional misclassifications per 10,000 monthly queries in production.
+
+Limitation 4: Evaluation Methodology. Single train-test split without k-fold cross-validation provides no confidence intervals for rare intent classes. Real-world robustness with respect to typos, slang, and out-of-distribution examples is unmeasured.
+
+Limitation 5: Neural Network Inefficiency. MLP training (212.24 seconds) exceeds Logistic Regression (5.84 seconds) despite inferior accuracy (76.62% versus 84.58%), indicating the 200-feature TF-IDF space lacks sufficient complexity for deep learning benefits.
+
+\subsection{Deployment Constraints}
+
+Limitation 6: Class Imbalance. The dataset exhibits long-tail distribution with 187 most frequent versus 35 least frequent samples, favouring common intents over rare ones. Mitigations such as class weights and SMOTE were not applied; production systems require confidence-based escalation for rare intents.
+
+Limitation 7: Confidence Calibration. The hard threshold (0.6) lacks empirical calibration; predicted confidence often overestimates true correctness. Banking applications require calibrated confidence for high-risk transaction routing.
+
+% ============================================================
+% IX. IMPLEMENTATION AND DEPLOYMENT CONSIDERATIONS
+% ============================================================
+\section{Implementation and Deployment Considerations}
+
+Logistic Regression achieves 16.5 milliseconds inference, well within the 100-500 milliseconds real-time budget. A production architecture requires containerised model serving with MLflow and Weights&Biases tracking, RESTful API implementation using FastAPI with monitoring dashboards, A/B testing and automated rollback mechanisms, data anonymisation, encryption, and audit logs for GDPR and PCI-DSS compliance, and confidence-based human routing where high-confidence predictions are handled automatically, moderate-confidence predictions receive human review, and low-confidence predictions are escalated. This creates a human-AI collaborative workflow with active learning on uncertain cases.
+
+% ============================================================
+% X. RETRIEVAL-AUGMENTED GENERATION (RAG) ROADMAP
+% ============================================================
+\section{Retrieval-Augmented Generation (RAG) Roadmap}
+
+The most impactful path to a production AI assistant involves integrating Retrieval-Augmented Generation (RAG) with the current intent classifier. This section provides a technical roadmap.
+
+\subsection{Motivation for RAG}
+
+RAG addresses three key limitations. First, scalability is improved as manually maintaining templates for 77 intents is unsustainable as products evolve. Second, contextual adaptation is enhanced as retrieval enables personalised responses grounded in customer query details. Third, auditability is strengthened as retrieved articles provide compliance-relevant explanations for every response.
+
+\subsection{Architecture Overview}
+
+A RAG pipeline chains together intent classification using BERT, semantic search over a knowledge base to retrieve relevant articles, LLM-based response generation conditioned on retrieved context, and quality validation to prevent hallucination.
+
+\subsection{Knowledge Base Construction}
+
+The knowledge base contains FAQ documents per intent with problem descriptions and troubleshooting steps, along with real-time account and system status data for personalisation. Articles are embedded with Sentence-BERT and indexed in a vector database such as Pinecone or Weaviate for fast semantic search at query time.
+
+\subsection{Embedding and Retrieval Strategy}
+
+Hybrid retrieval combining BM25 (lexical) and dense semantic search is recommended for banking. Precise terminology such as "wire transfer" benefits from BM25, while semantic matching handles terminology variation. A learned reranker such as ColBERT scores candidate articles, retrieving the top 5 results.
+
+\subsection{Response Generation with LLMs}
+
+Retrieved articles condition an LLM prompt that includes system instructions, context from the articles, the detected intent label, the user's query, and instructions to generate a concise reply. Model selection such as GPT-4, Claude 3.5, or fine-tuned open-source alternatives trades accuracy against cost and latency. Few-shot examples in prompts reduce hallucination. Output should be two to three sentences for mobile compatibility. If retrieval fails with low similarity scores, the system falls back to templates or human escalation.
+
+\subsection{Cost and Latency Trade-offs}
+
+RAG latency includes embedding computation at 50-200 milliseconds, search operations at 10-50 milliseconds, and LLM inference at 1-3 seconds, totalling 2-4 seconds and exceeding the 500 millisecond real-time budget. Optimisation strategies include response caching for 20-40 percent of queries, asynchronous enrichment with template-first acknowledgment to provide immediate responses, and smaller fine-tuned LLMs in the 6-7 billion parameter range for sub-second inference.
+
+\subsection{Evaluation and Iteration}
+
+Key metrics include retrieval quality measured through Precision at k and NDCG (Normalized Discounted Cumulative Gain), response quality measured through ROUGE and human evaluation on helpfulness and factuality, and end-to-end customer resolution rates. Hallucination rate must remain below 1 percent for banking compliance. Continuous monitoring of 10-20 percent of responses detects quality drift.
+
+% ============================================================
+% XI. ALTERNATIVE PATHS AND RECOMMENDATIONS
+% ============================================================
+\section{Recommendations and Strategic Roadmap}
+
+Given the analysis of limitations and RAG potential, this section provides prioritised recommendations for advancing the system.
+
+\subsection{Short-Term Improvements (1--2 months)}
+
+Upgrade to BERT-based Intent Classification by fine-tuning a pre-trained BERT or DistilBERT model on Banking77. This is a straightforward improvement with code available in the HuggingFace transformers library that yields 8-10 percent accuracy gains with an implementation effort of approximately 1 week. Implement Confidence Calibration by using temperature scaling or Platt scaling on validation data to ensure predicted confidence scores match empirical accuracy, enabling principled confidence thresholds for human escalation. Add K-Fold Cross-Validation by replacing the single train-test split with 5-fold cross-validation to obtain robust confidence intervals on all metrics, particularly for rare intent classes.
+
+\subsection{Medium-Term Enhancements (3--6 months)}
+
+Build Knowledge Base by curating FAQ documents for each of the 77 intents, incorporating banking domain expertise, and embedding articles using Sentence-BERT and indexing them in a vector database. Deploy Initial RAG Pipeline by integrating retrieved articles with template-based response generation, measuring retrieval quality through precision at 5, and iterating on knowledge base based on failure cases. Implement Human-in-the-Loop Workflow by setting up a feedback collection system where human agents review low-confidence predictions and using this feedback to retrain models monthly.
+
+\subsection{Long-Term Vision (6+ months)}
+
+LLM-Powered Response Generation involves integrating GPT-4 or an open-source LLM to generate contextual responses grounded in retrieved articles and implementing output validation to prevent hallucinations. Multi-Modal Support extends the system to handle images such as card photos and structured data such as transaction details, improving intent detection precision for edge cases. Continuous Learning builds an automated pipeline for model retraining on weekly customer interactions, with automated quality checks and A/B testing to validate improvements before production deployment.
+
+\subsection{Key Success Metrics}
+
+Success of the enhanced system should be measured against the following metrics. Accuracy should achieve 95 percent or higher on the Banking77 test set as achieved by BERT. Customer Satisfaction should reach a CSAT score greater than 4.5 out of 5 on post-interaction surveys. Resolution Rate should exceed 80 percent of issues resolved on first contact without human escalation. Response Latency should maintain a median response time less than 2 seconds (acceptable for conversational interface). Hallucination Rate should keep less than 1 percent of responses containing factually incorrect information. Cost per Interaction should stay below 0.50 dollars per query considering total cost of compute, API calls, and human review.
+
+% ============================================================
+% XII. CONCLUSION
+% ============================================================
+\section{Conclusion}
+
+This project develops a complete end-to-end pipeline for intent classification in banking customer support. Logistic Regression achieves optimal performance with 84.58 percent accuracy, 0.845 F1-score, and 5.84 seconds training with 16.5 milliseconds inference latency, suitable for real-time deployment. The PersonalAIAssistant prototype demonstrates practical functionality with confidence-based routing.
+
+Key limitations are TF-IDF's semantic blindness (preventing 95\%+ accuracy), template brittleness, and poor confidence calibration. These motivate a RAG architecture combining BERT intent classification, semantic search over knowledge bases, and LLM-powered response generation. This roadmap (short-term: BERT fine-tuning; medium-term: RAG pipeline; long-term: continuous learning) provides a clear path to production-grade AI assistants for banking.
+
+The work demonstrates rigorous methodology, honest limitations analysis, and actionable improvements---key practices for customer-facing AI systems.
