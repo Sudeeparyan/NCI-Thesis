@@ -1,0 +1,14 @@
+Project Description: MarketInsight
+Motivation & Overview MarketInsight is a dynamic, distributed web-based application designed to provide real-time stock market data, AI-powered conversational market insights, and short-term stock price predictions. As the stock market becomes increasingly complex, analyzing financial data and market trends is a daily challenge for regular investors. The primary motivation behind this application is to eliminate the complexity of stock market research, empowering users to make confident, data-backed investment decisions without needing to manually decode dense financial reports.
+Core Features & AI Architecture MarketInsight saves users time and effort by allowing them to ask questions in plain English through a chat interface, retrieving real-time stock prices, historical data, financial statements, and company information. The core AI architecture utilizes a hybrid approach to provide both insights and predictions:
+•	Custom AI for Forecasting: A machine learning model, specifically an LSTM (Long Short-Term Memory) neural network, will be trained on historical market data to forecast short-term numerical price trends.
+•	Pretrained AI & RAG Architecture: A pretrained AI agent powered by the Google Agent Development Kit (ADK) will utilize Retrieval-Augmented Generation (RAG). It will fetch live data and perform sentiment analysis on breaking financial news and analyst recommendations via the Yahoo Finance API to deliver intelligent conversational responses.
+This dual approach ensures robust forecasting and analysis across global equities, allowing for deep dives into specific markets, such as tracking trends in European semiconductor stocks like Aixtron and BE Semiconductor.
+Technology Stack The interactive web application will be built using React for a highly responsive frontend or streamlet and Python FastAPI for the backend. This stack ensures secure, fast, and scalable chat session management while maintaining a real-time connection with financial data sources across any device.
+Datasets & References To rigorously train and evaluate the predictive machine learning models, the system will utilize the following comprehensive datasets:
+•	FNSPID (Financial News and Stock Price Integration Dataset): Links millions of stock prices with financial news records, making it ideal for combining numerical forecasting with sentiment analysis. (Link: https://github.com/Zdong104/FNSPID_Financial_News_Dataset)
+•	Daily Financial News for 6000+ Stocks (Kaggle): Contains extensive scraped news headlines for training robust historical sentiment analysis models. (Link: https://www.kaggle.com/datasets/miguelaenlle/massive-stock-news-analysis-db-for-nlpbacktests)
+•	Stock Market Dataset (Kaggle): Provides historical daily prices for tickers to train the LSTM time-series model. (Link: https://www.kaggle.com/datasets/jacksoncrow/stock-market-dataset)
+
+
+
